@@ -1,6 +1,6 @@
-import random
+import secrets
 import string
-import time
+from collections.abc import Container
 from dataclasses import dataclass, field
 
 from aiogram.enums import ContentType
@@ -14,10 +14,12 @@ DEFAULT_STACK_ID = ""
 GROUP_STACK_ID = "<->"
 _STACK_LIMIT = 100
 _ID_SYMS = string.digits + string.ascii_letters
+# Keep the intent prefix in callback_data at most six characters long.
+_ID_SPACE = len(_ID_SYMS) ** 6
 
 
 def new_int_id() -> int:
-    return int(time.time()) % 100000000 + random.randint(0, 99) * 100000000
+    return secrets.randbelow(_ID_SPACE)
 
 
 def id_to_str(int_id: int) -> str:
@@ -31,8 +33,11 @@ def id_to_str(int_id: int) -> str:
     return res
 
 
-def new_id():
-    return id_to_str(new_int_id())
+def new_id(exclude: Container[str] = ()) -> str:
+    candidate = new_int_id()
+    while (result := id_to_str(candidate)) in exclude:
+        candidate = (candidate + 1) % _ID_SPACE
+    return result
 
 
 @dataclass(unsafe_hash=True)
@@ -61,7 +66,7 @@ class Stack:
                 f"Max count is {_STACK_LIMIT}",
             )
         context = Context(
-            _intent_id=new_id(),
+            _intent_id=new_id(exclude=self.intents),
             _stack_id=self.id,
             state=state,
             start_data=data,
